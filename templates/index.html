@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>港口流畅度 - 可视化复盘</title>
+    <script src="https://unpkg.com/konva@9.3.13/konva.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f4f7f9;
+            margin: 0;
+        }
+        .main-container {
+            display: flex;
+            width: 100%;
+            max-width: 1600px;
+            gap: 20px;
+            padding: 0 20px;
+        }
+        .visualization-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: #333;
+        }
+        #port-map-container {
+            border: 1px solid #ccc;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+
+    /* ★★★ 新增的代码在这里 ★★★ */
+             background-image: url('port_layout.png');
+             background-repeat: no-repeat;
+             background-size: contain; /* contain 会让图片完整显示在区域内 */
+             background-position: center;
+}
+        select {
+            margin: 20px;
+            padding: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        .kpi-panel {
+            width: 300px;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            margin-top: 60px;
+        }
+        .kpi-panel h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 20px;
+            text-align: center;
+        }
+        .kpi-item {
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+        .kpi-label {
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        .kpi-value {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .kpi-value.positive { color: #28a745; }
+        .kpi-value.neutral { color: #ffc107; }
+        .kpi-value.negative { color: #dc3545; }
+        
+        /* 左侧区域面板样式 */
+        .area-panel {
+            width: 350px;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            margin-top: 60px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .area-panel h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 20px;
+            text-align: center;
+        }
+        .area-group {
+            margin-bottom: 20px;
+        }
+        .area-group-title {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        .area-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        .area-item {
+            padding: 8px;
+            text-align: center;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .area-item.active {
+            background-color: #28a745;
+            color: white;
+        }
+        .area-item.inactive {
+            background-color: #e9ecef;
+            color: #6c757d;
+        }
+        .area-item.active {
+            cursor: pointer;
+        }
+        .area-item.active:hover {
+            transform: scale(1.05);
+            box-shadow: 0 2px 8px rgba(40, 167, 69, 0.3);
+        }
+        
+        /* 弹出窗口样式 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 28px;
+            cursor: pointer;
+            color: #999;
+            line-height: 1;
+        }
+        .modal-close:hover {
+            color: #333;
+        }
+        .modal-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .area-detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .area-detail-table th,
+        .area-detail-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        .area-detail-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #555;
+        }
+        .area-detail-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        .priority-high { color: #dc3545; font-weight: bold; }
+        .priority-medium { color: #ffc107; font-weight: bold; }
+        .priority-low { color: #28a745; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>港口流畅度 - 可视化复盘</h1>
+    <div class="main-container">
+        <div class="area-panel">
+            <h2>区域状态</h2>
+            <div id="area-status-container">
+                <!-- 区域状态将由JavaScript动态生成 -->
+            </div>
+        </div>
+        <div class="visualization-container">
+            <select id="time-slice-selector"></select>
+            <div id="port-map-container"></div>
+        </div>
+        <div class="kpi-panel">
+            <h2>KPI 评分</h2>
+            <div class="kpi-item">
+                <div class="kpi-label">龙门吊分布评分</div>
+                <div class="kpi-value" id="rtg-distribution-score">-</div>
+            </div>
+            <div class="kpi-item">
+                <div class="kpi-label">龙门吊饱和度评分</div>
+                <div class="kpi-value" id="rtg-saturation-score">-</div>
+            </div>
+            <div class="kpi-item">
+                <div class="kpi-label">龙门吊等待时间评分</div>
+                <div class="kpi-value" id="rtg-wait-time-score">-</div>
+            </div>
+            <div class="kpi-item">
+                <div class="kpi-label">集卡等待评分</div>
+                <div class="kpi-value" id="truck-wait-score">-</div>
+            </div>
+            <div class="kpi-item">
+                <div class="kpi-label">集卡停留评分</div>
+                <div class="kpi-value" id="truck-stay-score">-</div>
+            </div>
+            <div class="kpi-item">
+                <div class="kpi-label">桥吊等待评分</div>
+                <div class="kpi-value" id="qc-wait-score">-</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 弹出窗口 -->
+    <div class="modal-overlay" id="area-modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeAreaModal()">&times;</span>
+            <h2 class="modal-title" id="modal-area-title">区域详情</h2>
+            <div id="modal-area-content">
+                <!-- 区域详细信息将在这里显示 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 初始化设置 ---
+        const stage = new Konva.Stage({
+            container: 'port-map-container', // 绑定到上面的div
+            width: 800,
+            height: 600
+        });
+        // 龙门吊图层已移除
+
+        let allData = []; // 用来存储从 data.json 读取的所有数据
+        let currentYardBlocks = []; // 存储当前时间切片的yard_blocks数据
+        
+        // 生成区域列表（跳过I和O）
+        function generateAreaList() {
+            const areaGroups = [
+                { prefix: '0', start: 'A', end: 'C' },
+                { prefix: '1', start: 'A', end: 'N' },
+                { prefix: '2', start: 'A', end: 'N' },
+                { prefix: '3', start: 'A', end: 'V' },
+                { prefix: '4', start: 'A', end: 'V' },
+                { prefix: '5', start: 'A', end: 'V' }
+            ];
+            
+            const container = document.getElementById('area-status-container');
+            container.innerHTML = '';
+            
+            areaGroups.forEach(group => {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'area-group';
+                
+                const titleDiv = document.createElement('div');
+                titleDiv.className = 'area-group-title';
+                titleDiv.textContent = `区域 ${group.prefix}`;
+                groupDiv.appendChild(titleDiv);
+                
+                const gridDiv = document.createElement('div');
+                gridDiv.className = 'area-grid';
+                
+                // 生成字母列表，跳过I和O
+                for (let charCode = group.start.charCodeAt(0); charCode <= group.end.charCodeAt(0); charCode++) {
+                    const letter = String.fromCharCode(charCode);
+                    if (letter !== 'I' && letter !== 'O') {
+                        const areaItem = document.createElement('div');
+                        areaItem.className = 'area-item inactive';
+                        areaItem.id = `area-${group.prefix}${letter}`;
+                        areaItem.textContent = `${group.prefix}${letter}`;
+                        areaItem.onclick = function() { handleAreaClick(group.prefix, letter); };
+                        gridDiv.appendChild(areaItem);
+                    }
+                }
+                
+                groupDiv.appendChild(gridDiv);
+                container.appendChild(groupDiv);
+            });
+        }
+        
+        // 更新区域状态
+        function updateAreaStatus(yardBlocks) {
+            // 首先将所有区域设置为不活动
+            document.querySelectorAll('.area-item').forEach(item => {
+                item.className = 'area-item inactive';
+            });
+            
+            // 根据yardBlocks数据更新活动区域
+            if (yardBlocks && Array.isArray(yardBlocks)) {
+                yardBlocks.forEach(block => {
+                    if (block.area && block.slot) {
+                        const areaId = `area-${block.area}${block.slot}`;
+                        const areaElement = document.getElementById(areaId);
+                        if (areaElement) {
+                            areaElement.className = 'area-item active';
+                            // 确保点击事件在区域变为活动状态后仍然有效
+                            areaElement.style.cursor = 'pointer';
+                        }
+                    }
+                });
+            }
+        }
+
+        // --- 2. 定义核心的绘图函数 ---
+        function drawCranes(sliceIndex) {
+            console.log(`正在加载第 ${sliceIndex} 个时间切片的数据`);
+            const currentSlice = allData[sliceIndex];
+            console.log("当前切片数据:", currentSlice);
+            // 龙门吊可视化功能已移除
+            
+            // 更新KPI评分
+            updateKPIScores(currentSlice.kpis);
+            
+            // 更新区域状态
+            currentYardBlocks = currentSlice.yard_blocks || [];
+            updateAreaStatus(currentYardBlocks);
+        }
+        
+        // 更新KPI评分显示
+        function updateKPIScores(kpis) {
+            if (!kpis) return;
+            
+            // 更新每个KPI的值和颜色
+            updateKPIDisplay('rtg-distribution-score', kpis.rtg_distribution_score);
+            updateKPIDisplay('rtg-saturation-score', kpis.rtg_saturation_score);
+            updateKPIDisplay('rtg-wait-time-score', kpis.rtg_wait_time_score);
+            updateKPIDisplay('truck-wait-score', kpis.truck_wait_score);
+            updateKPIDisplay('truck-stay-score', kpis.truck_stay_score);
+            updateKPIDisplay('qc-wait-score', kpis.qc_wait_score);
+        }
+        
+        // 更新单个KPI的显示
+        function updateKPIDisplay(elementId, score) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            
+            // 显示分数
+            element.textContent = score !== null && score !== undefined ? score : '-';
+            
+            // 根据分数设置颜色
+            element.className = 'kpi-value';
+            if (score > 0) {
+                element.classList.add('positive');
+            } else if (score < 0) {
+                element.classList.add('negative');
+            } else if (score === 0) {
+                element.classList.add('neutral');
+            }
+        }
+        
+        // 处理区域点击事件
+        function handleAreaClick(area, slot) {
+            console.log('点击了区域:', area + slot);
+            console.log('当前区域数据:', currentYardBlocks);
+            
+            // 查找该区域的数据（注意数据类型转换）
+            const areaData = currentYardBlocks.find(block => 
+                String(block.area) === String(area) && block.slot === slot
+            );
+            
+            console.log('找到的区域数据:', areaData);
+            
+            if (!areaData) {
+                console.log('未找到该区域的数据');
+                return; // 如果没有数据（灰色区域），不做任何操作
+            }
+            
+            // 显示弹窗
+            showAreaModal(area, slot, areaData);
+        }
+        
+        // 显示区域详情弹窗
+        function showAreaModal(area, slot, data) {
+            const modal = document.getElementById('area-modal');
+            const title = document.getElementById('modal-area-title');
+            const content = document.getElementById('modal-area-content');
+            
+            // 设置标题
+            title.textContent = `区域 ${area}${slot} 详情`;
+            
+            // 构建内容
+            let html = `
+                <table class="area-detail-table">
+                    <tr>
+                        <th>属性</th>
+                        <th>值</th>
+                    </tr>
+                    <tr>
+                        <td>区域</td>
+                        <td>${area}${slot}</td>
+                    </tr>
+                    <tr>
+                        <td>作业量评分</td>
+                        <td>${data.work_score || '-'}</td>
+                    </tr>
+                    <tr>
+                        <td>龙门吊数量</td>
+                        <td>${data.gantry_count || 0}</td>
+                    </tr>
+                    <tr>
+                        <td>龙门吊列表</td>
+                        <td>${data.gantry_list || '-'}</td>
+                    </tr>
+                    <tr>
+                        <td>优先级</td>
+                        <td class="priority-${data.priority_level === '高' ? 'high' : data.priority_level === '中' ? 'medium' : 'low'}">
+                            ${data.priority_level || '-'}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>配置评分</td>
+                        <td style="color: ${data.config_score > 0 ? '#28a745' : data.config_score < 0 ? '#dc3545' : '#ffc107'}; font-weight: bold;">
+                            ${data.config_score || 0}
+                        </td>
+                    </tr>
+                </table>
+            `;
+            
+            content.innerHTML = html;
+            
+            // 显示弹窗
+            modal.style.display = 'flex';
+        }
+        
+        // 关闭弹窗
+        function closeAreaModal() {
+            const modal = document.getElementById('area-modal');
+            modal.style.display = 'none';
+        }
+        
+        // 点击弹窗外部关闭
+        window.onclick = function(event) {
+            const modal = document.getElementById('area-modal');
+            if (event.target === modal) {
+                closeAreaModal();
+            }
+        }
+
+        // --- 3. 加载数据并启动程序 ---
+        async function main() {
+            try {
+                console.log("开始加载 data.json...");
+                // 读取由你的Python脚本生成的真实数据
+                const response = await fetch('data.json');
+                console.log("Fetch响应状态:", response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const text = await response.text();
+                console.log("原始响应内容长度:", text.length);
+                
+                try {
+                    allData = JSON.parse(text);
+                    console.log("成功解析JSON，数据长度:", allData.length);
+                } catch (parseError) {
+                    console.error("JSON解析错误:", parseError);
+                    console.log("原始响应前100字符:", text.substring(0, 100));
+                    throw parseError;
+                }
+
+                if (!allData || allData.length === 0) {
+                    alert("data.json 文件为空或格式不正确，请检查第一步是否成功生成了数据。");
+                    return;
+                }
+
+                const selector = document.getElementById('time-slice-selector');
+
+                allData.forEach((slice, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.innerText = slice.slice_name;
+                    selector.appendChild(option);
+                });
+
+                selector.addEventListener('change', (event) => {
+                    const selectedIndex = event.target.value;
+                    drawCranes(selectedIndex);
+                });
+
+                // 初始化区域列表
+                generateAreaList();
+                
+                // 默认加载第一个时间切片的数据
+                console.log("准备加载第一个时间切片...");
+                drawCranes(0);
+
+            } catch(e) {
+                console.error("加载或处理数据时出错:", e);
+                console.error("错误堆栈:", e.stack);
+                alert("加载 data.json 文件失败，请检查文件是否存在，或按F12查看控制台错误信息。");
+            }
+        }
+
+        main(); // 运行主函数
+
+    </script>
+</body>
+</html>
